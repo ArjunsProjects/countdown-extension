@@ -1,7 +1,7 @@
 import { CATEGORY_COLORS, type Category, type CategoryColor } from "../categories";
 import { toLocalISO } from "../dates";
 import { endOf } from "../events";
-import { PALETTE_IDS, type PaletteId } from "../palettes";
+import { paletteId } from "../palettes";
 import { occurrenceAt, occurrenceEnd, occurrenceTitle, type Series } from "../recurrence";
 import { cleanReminders } from "../reminders";
 import { DEFAULT_PREFS, type Prefs, type Theme } from "../storage";
@@ -181,7 +181,7 @@ export function decodePrefs(c: Content, local: Prefs): Prefs {
     ...local,
     unit: isStr(c.u) && UNITS.has(c.u) ? (c.u as Unit) : DEFAULT_PREFS.unit,
     theme: isStr(c.th) && THEMES.has(c.th) ? (c.th as Theme) : DEFAULT_PREFS.theme,
-    palette: isStr(c.p) && PALETTE_IDS.has(c.p) ? (c.p as PaletteId) : DEFAULT_PREFS.palette,
+    palette: paletteId(c.p),
     liveIcon: c.li !== 0,
     // Default reminders, from 1.5.0. An older version's settings leave this computer's as they are.
     reminders: Array.isArray(c.rd)

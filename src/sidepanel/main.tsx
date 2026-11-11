@@ -1,6 +1,7 @@
 import { batch, effect } from "@preact/signals";
 import { render } from "preact";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/instrument-sans";
+import "@fontsource-variable/unbounded";
 import "../styles/tokens.css";
 import "../styles/base.css";
 import "../styles/components.css";

@@ -1,27 +1,29 @@
 /* ── Glass ───────────────────────────────────────────────────
-   Every floating surface shares the same material: a translucent fill
-   (set per surface), backdrop blur, a bright hairline edge with a top
-   highlight, and a soft shadow. Tokens: --glass-* in tokens.css. */
+   Every surface shares one material: a translucent fill (set per surface),
+   backdrop blur, a single bright rim and a soft shadow. Surfaces that float
+   over the list (the bar, menus) also bend what's behind their rim: .lens.
+   Tokens: --glass-* and --lens-* in tokens.css. */
 .tile,
 .stack__layer,
-.countdown,
 .editor,
 .popover {
   border: 1px solid var(--glass-edge);
   backdrop-filter: var(--glass-blur);
-  box-shadow: var(--glass-highlight), 0 0 0 0.5px var(--color-border), var(--shadow-tile);
+  box-shadow: var(--glass-highlight), var(--glass-ring), var(--shadow-tile);
 }
 
-.editor,
+.editor {
+  box-shadow: var(--glass-highlight), var(--glass-ring), var(--shadow-raised);
+}
+
 .popover {
-  box-shadow: var(--glass-highlight), 0 0 0 0.5px var(--color-border), var(--shadow-raised);
+  border: 0;
+  box-shadow: var(--lens-rim), var(--glass-ring), var(--shadow-raised);
 }
 
 .tile--past,
-.tile--completed,
-.countdown--past,
-.countdown--completed {
-  box-shadow: var(--glass-highlight), 0 0 0 0.5px var(--color-border);
+.tile--completed {
+  box-shadow: var(--glass-highlight), var(--glass-ring);
 }
 
 /* ── App shell ─────────────────────────────────────────────── */
@@ -76,9 +78,11 @@
   transition-delay: 60ms;
 }
 
+/* The accent's tint lightens a dark tile, so it sits on the strongest fill:
+   that keeps the small text above 4.5:1 over every backdrop (npm run backdrops). */
 .tile--selected,
 .tile--selected:hover {
-  background: linear-gradient(var(--color-accent-subtle), var(--color-accent-subtle)), var(--glass-fill-hover);
+  background: linear-gradient(var(--color-accent-subtle), var(--color-accent-subtle)), var(--glass-fill-strong);
   box-shadow: var(--glass-highlight), 0 0 0 1.5px var(--color-accent), var(--shadow-tile);
 }
 
@@ -91,14 +95,73 @@
   padding-bottom: calc(var(--sheet-h, 240px) + var(--space-2));
 }
 
+/* A surface that floats over content. lens.ts gives it --lens. */
+.lens {
+  /* --lens is the element's own SVG filter, set inline by lib/lens.ts once its
+     map is drawn; until then, and where Chrome can't use one, a plain blur.
+     Written out here, not as a token: a token on :root would resolve --lens there. */
+  backdrop-filter: var(--lens, blur(var(--lens-blur))) saturate(170%);
+}
+
+:root[data-palette="clear"] .lens {
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lens {
+    backdrop-filter: none;
+  }
+}
+
+/* The bar: a glass capsule floating over the list. The header itself stays
+   a full-width grid row, so its columns line up with the rows below. */
 .header {
   position: sticky;
   top: 0;
   z-index: 2;
   align-items: center;
   padding: var(--space-1-5) var(--space-2);
-  background: color-mix(in srgb, var(--color-bg) 55%, transparent);
-  backdrop-filter: var(--glass-blur);
+}
+
+/* Rows soften as they pass under the bar, instead of meeting a hard line. */
+.header::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 calc(var(--space-1) * -1);
+  z-index: -2;
+  backdrop-filter: blur(8px);
+  mask-image: linear-gradient(#000 50%, transparent);
+  pointer-events: none;
+}
+
+.header__glass {
+  position: absolute;
+  inset: var(--space-0-5) var(--space-1);
+  z-index: -1;
+  border-radius: var(--radius-full);
+  /* Black countdown boxes pass under the bar in light mode and bright ones in
+     dark mode: the fill is strong enough that the unit label stays readable over either. */
+  background: var(--glass-fill-strong);
+  box-shadow: var(--lens-rim), var(--glass-ring), var(--shadow-tile);
+  pointer-events: none;
+}
+
+:root[data-palette="clear"] .header::before {
+  display: none;
+}
+
+:root[data-palette="clear"] .header__glass {
+  background: var(--glass-fill);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .header::before {
+    display: none;
+  }
+
+  .header__glass {
+    background: var(--glass-fill);
+  }
 }
 
 .header__actions {
@@ -111,10 +174,12 @@
   justify-self: stretch;
   height: var(--size-icon-button);
   border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
+  /* The display face is wide: "Seconds" has to fit the 60px column of a narrow panel. */
+  font-family: var(--font-display);
+  font-size: 0.625rem;
   line-height: var(--leading-sm);
   font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-caps);
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   text-align: center;
   color: var(--color-text-muted);
@@ -125,6 +190,14 @@
 .unit-label:hover {
   background: var(--color-surface-hover);
   color: var(--color-text);
+}
+
+/* The 60px column of a narrow panel: "Seconds" still has to fit. */
+@media (max-width: 359px) {
+  .unit-label {
+    font-size: 0.5625rem;
+    letter-spacing: 0;
+  }
 }
 
 /* ── Icon button ───────────────────────────────────────────── */
@@ -203,23 +276,37 @@
   min-height: var(--size-row-min);
   padding: var(--space-1) var(--space-0-5);
   border-radius: var(--radius-md);
-  background: linear-gradient(var(--color-accent-subtle), var(--color-accent-subtle)), var(--glass-fill);
+  /* Black chrome in both modes: a dark tile with a rim where the colours
+     part, and the number in metal. The tile reads the dark-mode colours. */
+  color-scheme: dark;
+  border: 1px solid transparent;
+  background: var(--chrome-tile) padding-box, var(--chrome-iris) border-box;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), var(--shadow-tile);
   color: var(--color-accent);
-  font-size: var(--text-lg);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
   line-height: var(--leading-lg);
   font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-tight);
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   /* Numbers shrink to fit the box when large text settings would overflow it. */
   container-type: inline-size;
 }
 
+/* Each cap is the widest text of its length ("88M", "88.8M", "888.8M") filling the box. */
 .countdown__value {
-  font-size: min(1em, 50cqi);
+  font-size: min(1em, 36cqi);
+  background: var(--gradient-text);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .countdown--long .countdown__value {
-  font-size: min(1em, 32cqi);
+  font-size: min(1em, 26cqi);
+}
+
+.countdown--longer .countdown__value {
+  font-size: min(1em, 22cqi);
 }
 
 .countdown__label {
@@ -233,16 +320,26 @@
   height: calc(100% - var(--stack-peek-total));
 }
 
+/* Behind us: the tile goes matte and loses its coloured rim. */
+.countdown--past,
+.countdown--completed {
+  background: var(--chrome-tile-dim) padding-box, linear-gradient(var(--chrome-edge), var(--chrome-edge)) border-box;
+  box-shadow: none;
+}
+
 .countdown--past {
-  background: var(--glass-fill-muted);
+  font-family: var(--font-sans);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   letter-spacing: normal;
 }
 
 .countdown--overdue {
-  /* Full glass fill (not muted) keeps the red label above 4.5:1. */
-  background: linear-gradient(var(--color-danger-subtle), var(--color-danger-subtle)), var(--glass-fill);
+  /* The one tinted box: red in the tile and all the way round its rim. */
+  background:
+    linear-gradient(var(--color-danger-subtle), var(--color-danger-subtle)) padding-box,
+    var(--chrome-tile-dim) padding-box,
+    linear-gradient(140deg, var(--color-danger), color-mix(in srgb, var(--color-danger) 35%, transparent) 50%, var(--color-danger)) border-box;
   color: var(--color-danger);
 }
 
@@ -250,10 +347,12 @@
   color: var(--color-text-muted);
 }
 
-/* An event that's happening: a solid accent box saying "Now". */
+/* An event that's happening: a bright bead of the metal saying "Now". */
 .countdown--now {
-  background: var(--gradient-accent);
+  background: var(--gradient-accent) padding-box, var(--chrome-iris) border-box;
+  box-shadow: var(--metal-rim), var(--shadow-tile);
   color: var(--color-on-accent);
+  font-family: var(--font-sans);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   font-weight: var(--weight-semibold);
@@ -349,8 +448,6 @@ button.tile:active {
 /* ── Tag (Due / Starts) ────────────────────────────────────── */
 .tag {
   flex: none;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-full);
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
   font-weight: var(--weight-semibold);
@@ -359,14 +456,11 @@ button.tile:active {
 }
 
 .tag--due {
-  background: var(--color-accent-subtle);
   color: var(--color-accent);
 }
 
 .tag--starts {
-  background: var(--color-surface-sunken);
-  color: var(--color-text-muted);
-  box-shadow: inset 0 0 0 1px var(--color-border);
+  color: var(--color-text-subtle);
 }
 
 /* ── Stack (recurring series) ──────────────────────────────────
@@ -538,7 +632,8 @@ button.tile:active {
 }
 
 .empty__title {
-  font-size: var(--text-md);
+  font-family: var(--font-display);
+  font-size: var(--text-base);
   line-height: var(--leading-md);
   font-weight: var(--weight-semibold);
 }
@@ -565,7 +660,7 @@ button.tile:active {
 .button--primary {
   background: var(--gradient-accent);
   color: var(--color-on-accent);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), var(--shadow-tile);
+  box-shadow: var(--metal-rim), var(--shadow-tile);
 }
 
 .button--primary:hover {
@@ -577,7 +672,7 @@ button.tile:active {
   background: var(--glass-fill);
   backdrop-filter: var(--glass-blur);
   color: var(--color-text);
-  box-shadow: var(--glass-highlight), 0 0 0 0.5px var(--color-border);
+  box-shadow: var(--glass-highlight), var(--glass-ring);
 }
 
 .button--secondary:hover {
@@ -586,7 +681,11 @@ button.tile:active {
 
 /* ── Countdown values ──────────────────────────────────────── */
 .countdown--long {
-  font-size: 1.0625rem;
+  font-size: 1rem;
+}
+
+.countdown--longer {
+  font-size: 0.8125rem;
 }
 
 /* Fade the numbers (and the unit label) in when the unit changes. */
@@ -1005,7 +1104,8 @@ button.tile:active {
 
 .calendar__title {
   margin: 0;
-  font-size: var(--text-base);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
 }
 
@@ -1290,7 +1390,8 @@ button.tile:active {
    700–1000ms the row fades and collapses (total = COMPLETE_MS in state/ui.ts) */
 .countdown--done {
   position: relative;
-  background: var(--gradient-accent);
+  background: var(--gradient-accent) padding-box, var(--chrome-iris) border-box;
+  box-shadow: var(--metal-rim), var(--shadow-tile);
   color: var(--color-on-accent);
   animation: done-pop 350ms var(--ease-out);
 }
@@ -1463,9 +1564,6 @@ button.tile:active {
 }
 
 /* ── Completed rows ────────────────────────────────────────── */
-.countdown--completed {
-  background: linear-gradient(var(--color-accent-subtle), var(--color-accent-subtle)), var(--glass-fill-muted);
-}
 
 .countdown--completed .icon {
   width: 24px;
@@ -1680,7 +1778,8 @@ button.tile:active {
 }
 
 .sheet__title {
-  font-size: var(--text-md);
+  font-family: var(--font-display);
+  font-size: var(--text-base);
   line-height: var(--leading-md);
   font-weight: var(--weight-semibold);
 }
@@ -1863,10 +1962,14 @@ button.tile:active {
   box-shadow: var(--glass-highlight), 0 0 0 1.5px var(--color-accent), var(--shadow-tile);
 }
 
-.row--duplicate .tile,
-.row--duplicate .countdown {
+.row--duplicate .tile {
   background: var(--glass-fill-muted);
-  box-shadow: var(--glass-highlight), 0 0 0 0.5px var(--color-border);
+  box-shadow: var(--glass-highlight), var(--glass-ring);
+}
+
+.row--duplicate .countdown {
+  background: var(--chrome-tile-dim) padding-box, linear-gradient(var(--chrome-edge), var(--chrome-edge)) border-box;
+  box-shadow: none;
 }
 
 .row--duplicate .tile__title,
@@ -2340,12 +2443,12 @@ button.countdown {
   gap: 0;
   width: 100%;
   cursor: pointer;
-  transition: background-color var(--duration-instant) var(--ease-out),
+  transition: filter var(--duration-instant) var(--ease-out),
     transform var(--duration-instant) var(--ease-out);
 }
 
 button.countdown:hover {
-  background: linear-gradient(var(--color-accent-subtle-hover), var(--color-accent-subtle-hover)), var(--glass-fill-hover);
+  filter: brightness(1.35);
 }
 
 button.countdown:active {
@@ -2354,6 +2457,7 @@ button.countdown:active {
 
 .countdown__unit {
   margin-top: -2px;
+  font-family: var(--font-sans);
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
   font-weight: var(--weight-semibold);
@@ -2548,30 +2652,21 @@ button.countdown:active {
   opacity: 0.5;
 }
 
-/* Rows in a category: colored countdown and a stripe on the tile. */
+/* Rows in a category: the countdown takes the category's colour. */
 .row--cat .countdown:not(.countdown--past):not(.countdown--done):not(.countdown--now),
 .category .row .countdown:not(.countdown--past):not(.countdown--done):not(.countdown--now) {
-  background: linear-gradient(var(--cat-subtle, var(--color-accent-subtle)), var(--cat-subtle, var(--color-accent-subtle))), var(--glass-fill);
   color: var(--cat, var(--color-accent));
 }
 
-/* Happening now in a category: the category's colour, filled. Its light-mode
-   colours are dark and its dark-mode ones light, so the text flips too. */
+/* Happening now in a category: a bead of metal in the category's colour. The
+   box reads the dark-mode colours, so that is the bright one, with dark text. */
 .row--cat .countdown--now {
-  background: var(--cat);
-  color: light-dark(#ffffff, #0d0f1a);
+  background:
+    linear-gradient(172deg, color-mix(in oklab, var(--cat) 40%, #ffffff) 4%, var(--cat) 58%, color-mix(in oklab, var(--cat) 40%, #ffffff) 100%) padding-box,
+    var(--chrome-iris) border-box;
+  color: var(--color-on-accent);
 }
 
-.row--cat .tile::before {
-  content: "";
-  position: absolute;
-  top: var(--space-1-5);
-  bottom: var(--space-1-5);
-  left: 0;
-  width: 3px;
-  border-radius: 0 var(--radius-full) var(--radius-full) 0;
-  background: var(--cat);
-}
 
 .row--cat.row--completed .countdown {
   color: var(--cat);
@@ -2617,13 +2712,29 @@ body.is-dragging * {
   display: inline-flex;
 }
 
+/* New item is the one filled control in the bar: the thing you came to do. */
 .add-split .icon-button:first-child {
-  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  border-radius: var(--radius-full);
+  background: var(--gradient-accent);
+  color: var(--color-on-accent);
+  box-shadow: var(--metal-rim);
+}
+
+.add-split .icon-button:first-child:hover:not(:disabled) {
+  background: var(--gradient-accent);
+  color: var(--color-on-accent);
+  filter: brightness(1.08);
+}
+
+.add-split .icon-button:first-child:disabled {
+  background: var(--color-surface-hover);
+  color: var(--color-text-disabled);
+  box-shadow: none;
 }
 
 .add-menu__toggle {
   width: 24px;
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  border-radius: var(--radius-sm);
 }
 
 .add-menu__toggle .icon {
@@ -2746,6 +2857,16 @@ body.is-dragging * {
    drawn with a shadow ring or an accent fill get a system-colored outline
    or Highlight fill instead. Glass surfaces keep their 1px border. */
 @media (forced-colors: active) {
+  .countdown {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .countdown__value {
+    background: none;
+    -webkit-text-fill-color: currentColor;
+  }
+
   .tile--selected,
   .tile--selected:hover,
   .category--drop-target {
@@ -2792,8 +2913,7 @@ body.is-dragging * {
     outline-offset: 1px;
   }
 
-  /* The colored stripe and dot are the only category cue left; keep them. */
-  .row--cat .tile::before,
+  /* The colored dot is the only category cue left; keep it. */
   .category__dot {
     forced-color-adjust: none;
   }
@@ -2810,6 +2930,7 @@ body.is-dragging * {
 
 .appearance__title {
   margin: 0;
+  font-family: var(--font-display);
   font-size: var(--text-base);
   line-height: var(--leading-base);
   font-weight: var(--weight-semibold);

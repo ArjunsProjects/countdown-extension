@@ -357,10 +357,10 @@ describe("edits on two computers", () => {
 
   it("syncs settings, but not which sections are collapsed", async () => {
     const { a, b } = await pair();
-    await a.edit((s) => ({ ...s, prefs: { ...s.prefs, theme: "dark", palette: "fern", overdueCollapsed: true } }));
+    await a.edit((s) => ({ ...s, prefs: { ...s.prefs, theme: "dark", palette: "jade", overdueCollapsed: true } }));
     await settle(a, b);
     expect(b.state.prefs.theme).toBe("dark");
-    expect(b.state.prefs.palette).toBe("fern");
+    expect(b.state.prefs.palette).toBe("jade");
     expect(b.state.prefs.overdueCollapsed).toBe(DEFAULT_PREFS.overdueCollapsed);
   });
 });

@@ -62,7 +62,7 @@ async function refreshIcon() {
   for (const size of [16, 32]) {
     const canvas = new OffscreenCanvas(size, size);
     const ctx = canvas.getContext("2d")!;
-    drawSweepIcon(ctx, size, { mode, dark, solid: palette.solid, sweep: state.sweep });
+    drawSweepIcon(ctx, size, { metal: palette.dark.gradient, sweep: state.sweep });
     imageData[size] = ctx.getImageData(0, 0, size, size);
   }
   await chrome.action.setIcon({ imageData });

@@ -8,7 +8,7 @@ try {
   const theme = localStorage.getItem("countdown-theme-cache");
   if (theme === "light" || theme === "dark") root.dataset.theme = theme;
   const palette = localStorage.getItem("countdown-palette-cache");
-  if (palette && /^[a-z]+$/.test(palette) && palette !== "indigo") root.dataset.palette = palette;
+  if (palette && /^[a-z]+$/.test(palette) && palette !== "chrome") root.dataset.palette = palette;
 } catch {
   // Storage unavailable: the stored preferences are applied a moment later.
 }

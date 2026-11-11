@@ -6,8 +6,11 @@ import { spawn } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DEFAULT_PALETTE, paletteById } from "../src/lib/palettes.ts";
 
 const ROOT = new URL("../", import.meta.url).pathname;
+/** A theme's accent as the badge reports it: [r, g, b, 255]. */
+const badgeOf = (id, mode) => JSON.stringify([...[1, 3, 5].map((i) => parseInt(paletteById(id)[mode].accent.slice(i, i + 2), 16)), 255]);
 const DIST = join(ROOT, "dist");
 const expected = JSON.parse(readFileSync(join(ROOT, "public/manifest.json"), "utf8"));
 const profile = mkdtempSync(join(tmpdir(), "countdown-check-"));
@@ -79,16 +82,22 @@ try {
   s = await state();
   check("next item: badge and title", s.badge === "2d" && s.title === "Countdown: Assignment 3 due in 2 days", `${s.badge} · ${s.title}`);
   check("redraw alarm scheduled", s.alarm !== null && s.alarm > now);
-  check("badge in Indigo's light accent", JSON.stringify(s.bg) === "[52,81,209,255]", JSON.stringify(s.bg));
+  check("badge in the default theme's light accent", JSON.stringify(s.bg) === badgeOf(DEFAULT_PALETTE, "light"), JSON.stringify(s.bg));
 
+  await run(swS, `await chrome.storage.local.set({ prefs: { unit: "days", theme: "system", palette: "jade", liveIcon: true } })`);
+  await sleep(700);
+  check("theme change recolours the badge", JSON.stringify((await state()).bg) === badgeOf("jade", "light"));
+
+  // A theme stored by a version before 1.6.0 is read as the metal nearest it.
   await run(swS, `await chrome.storage.local.set({ prefs: { unit: "days", theme: "system", palette: "lagoon", liveIcon: true } })`);
   await sleep(700);
-  check("theme change recolours the badge", JSON.stringify((await state()).bg) === "[10,99,120,255]");
+  s = await state();
+  check("a theme from before 1.6.0 maps to its metal", JSON.stringify(s.bg) === badgeOf("cobalt", "light"), JSON.stringify(s.bg));
 
   check("dark toolbar reaches the worker", (await scheme("dark")) === true);
-  check("badge switches to the dark-mode accent", JSON.stringify((await state()).bg) === "[127,211,230,255]");
+  check("badge switches to the dark-mode accent", JSON.stringify((await state()).bg) === badgeOf("cobalt", "dark"));
 
-  await run(swS, `await chrome.storage.local.set({ prefs: { unit: "days", theme: "system", palette: "lagoon", liveIcon: false } })`);
+  await run(swS, `await chrome.storage.local.set({ prefs: { unit: "days", theme: "system", palette: "cobalt", liveIcon: false } })`);
   await sleep(700);
   s = await state();
   check("live icon off: no badge, no alarm", s.badge === "" && s.alarm === null);

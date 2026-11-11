@@ -1,124 +1,93 @@
-// The Sweep mark: a frosted tile with the palette's glows, a disc, and a
-// gradient wedge for the time left. One geometry, two renderers: canvas (the
-// service worker draws the live toolbar icon) and SVG (scripts/make-icons.mjs
-// renders the static PNGs from it). Kept free of runtime imports so Node can
-// load it directly.
-import type { PaletteMode } from "./palettes";
+// The Sweep mark: a ring and, inside it, a slice for the time left, in metal
+// on a black tile. This is the flat drawing, for sizes where nothing finer
+// would show. One geometry, two renderers: canvas (the service worker draws
+// the live toolbar icon) and SVG (scripts/make-icons.mjs renders the 16 and
+// 32px PNGs from it). From 48px up the same geometry is drawn as liquid
+// metal, at build time (scripts/art/logo.mjs). Kept free of runtime imports
+// so Node can load it directly.
 
 /** Proportions of the artwork, as fractions of its width. */
 export const GEOMETRY = {
   tileRadius: 0.27,
-  disc: 0.345,
-  /** Faint accent ring around the disc, so it separates from the tile at 16px. */
-  discRing: 0.035,
-  wedge: 0.285,
-  hub: 0.075,
-  /** Glow centres (x, y) and radius, matching the panel's background gradient. */
-  glows: [
-    [0.15, 0.1, 0.8],
-    [0.9, 0.05, 0.75],
-    [0.9, 0.95, 0.8],
-  ],
+  /** The ring's centre line and thickness. */
+  ring: 0.345,
+  ringWidth: 0.066,
+  wedge: 0.235,
+  /** Corner radius of the slice in the large logo; the flat one is too small to round. */
+  round: 0.026,
 } as const;
 
+/** The tile: black, lifted a little where the light comes from (the top left). */
+export const TILE = ["#1d1e26", "#040405"] as const;
+const EDGE = "rgb(255 255 255 / 0.2)";
+
 export interface IconLook {
-  mode: PaletteMode;
-  dark: boolean;
-  /** Solid tile, no glows (the Clear palette). */
-  solid?: boolean;
+  /** The metal's light and its shade (a theme's dark-mode gradient: the tile is black in both modes). */
+  metal: readonly [string, string];
   /** Wedge size, 0–1. */
   sweep: number;
 }
 
-const colors = ({ dark }: IconLook) => ({
-  tile: dark ? "#1a1c24" : "#f6f7fb",
-  disc: dark ? "#0f1016" : "#ffffff",
-  edge: dark ? "rgb(255 255 255 / 0.14)" : "rgb(20 24 40 / 0.12)",
-  glowAlpha: dark ? 0.55 : 0.6,
-});
+/** At 16px the ring would be a pixel wide and the slice seven across: both are drawn a little heavier than to scale. */
+const ringWidth = (size: number) => Math.max(1.5, size * GEOMETRY.ringWidth);
+const wedge = (size: number) => size * GEOMETRY.wedge + (size < 24 ? 0.4 : 0);
 
 /** Draws the mark filling `size`×`size` at the canvas origin. */
 export function drawSweepIcon(ctx: OffscreenCanvasRenderingContext2D, size: number, look: IconLook): void {
-  const c = colors(look);
-  const [g1, g2] = look.mode.gradient;
+  const [light, shade] = look.metal;
   const mid = size / 2;
   ctx.clearRect(0, 0, size, size);
 
-  ctx.save();
+  const ground = ctx.createLinearGradient(0, 0, size, size);
+  ground.addColorStop(0, TILE[0]);
+  ground.addColorStop(1, TILE[1]);
   ctx.beginPath();
   ctx.roundRect(0, 0, size, size, size * GEOMETRY.tileRadius);
-  ctx.clip();
-  ctx.fillStyle = c.tile;
-  ctx.fillRect(0, 0, size, size);
-  if (!look.solid) {
-    look.mode.glows.forEach(([r, g, b], i) => {
-      const [x, y, rad] = GEOMETRY.glows[i]!;
-      const grad = ctx.createRadialGradient(x * size, y * size, 0, x * size, y * size, rad * size);
-      grad.addColorStop(0, `rgb(${r} ${g} ${b} / ${c.glowAlpha})`);
-      grad.addColorStop(1, `rgb(${r} ${g} ${b} / 0)`);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, size, size);
-    });
-  }
-  ctx.restore();
+  ctx.fillStyle = ground;
+  ctx.fill();
 
   ctx.beginPath();
   ctx.roundRect(0.5, 0.5, size - 1, size - 1, size * GEOMETRY.tileRadius - 0.5);
-  ctx.strokeStyle = c.edge;
+  ctx.strokeStyle = EDGE;
   ctx.lineWidth = 1;
   ctx.stroke();
 
+  // Light, shade, light: one band of the room across the mark.
+  const metal = ctx.createLinearGradient(size * 0.2, size * 0.1, size * 0.8, size * 0.9);
+  metal.addColorStop(0, light);
+  metal.addColorStop(0.62, shade);
+  metal.addColorStop(1, light);
+
   ctx.beginPath();
-  ctx.arc(mid, mid, size * GEOMETRY.disc, 0, Math.PI * 2);
-  ctx.fillStyle = c.disc;
-  ctx.fill();
-  ctx.strokeStyle = `color-mix(in srgb, ${g1} 30%, transparent)`;
-  ctx.lineWidth = Math.max(0.75, size * GEOMETRY.discRing);
+  ctx.arc(mid, mid, size * GEOMETRY.ring, 0, Math.PI * 2);
+  ctx.strokeStyle = metal;
+  ctx.lineWidth = ringWidth(size);
   ctx.stroke();
 
-  const accent = ctx.createLinearGradient(0, 0, size, size);
-  accent.addColorStop(0, g1);
-  accent.addColorStop(1, g2);
   const top = -Math.PI / 2;
   ctx.beginPath();
   ctx.moveTo(mid, mid);
-  ctx.arc(mid, mid, size * GEOMETRY.wedge, top, top + Math.PI * 2 * Math.min(1, look.sweep));
+  ctx.arc(mid, mid, wedge(size), top, top + Math.PI * 2 * Math.min(1, look.sweep));
   ctx.closePath();
-  ctx.fillStyle = accent;
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.arc(mid, mid, size * GEOMETRY.hub, 0, Math.PI * 2);
-  ctx.fillStyle = c.disc;
+  ctx.fillStyle = metal;
   ctx.fill();
 }
 
-/** The same mark as SVG, with optional transparent padding (the store icon is 96px of art in 128). */
+/** The same mark as SVG, with optional transparent padding. */
 export function sweepIconSvg(size: number, look: IconLook, padding = 0): string {
-  const c = colors(look);
-  const [g1, g2] = look.mode.gradient;
+  const [light, shade] = look.metal;
   const s = size - padding * 2;
   const at = (f: number) => padding + f * s;
   const mid = at(0.5);
   const angle = Math.min(0.9999, look.sweep) * Math.PI * 2;
-  const end = [mid + Math.sin(angle) * s * GEOMETRY.wedge, mid - Math.cos(angle) * s * GEOMETRY.wedge];
-  const r = s * GEOMETRY.wedge;
-  const glows = look.solid
-    ? ""
-    : look.mode.glows
-        .map(([red, g, b], i) => {
-          const [x, y, rad] = GEOMETRY.glows[i]!;
-          return `<radialGradient id="g${i}" gradientUnits="userSpaceOnUse" cx="${at(x)}" cy="${at(y)}" r="${rad * s}"><stop offset="0" stop-color="rgb(${red},${g},${b})" stop-opacity="${c.glowAlpha}"/><stop offset="1" stop-color="rgb(${red},${g},${b})" stop-opacity="0"/></radialGradient>`;
-        })
-        .join("");
+  const r = wedge(s);
+  const end = [mid + Math.sin(angle) * r, mid - Math.cos(angle) * r];
   const tile = `x="${padding}" y="${padding}" width="${s}" height="${s}" rx="${s * GEOMETRY.tileRadius}"`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-<defs>${glows}<linearGradient id="a" gradientUnits="userSpaceOnUse" x1="${padding}" y1="${padding}" x2="${padding + s}" y2="${padding + s}"><stop offset="0" stop-color="${g1}"/><stop offset="1" stop-color="${g2}"/></linearGradient></defs>
-<rect ${tile} fill="${c.tile}"/>
-${look.solid ? "" : [0, 1, 2].map((i) => `<rect ${tile} fill="url(#g${i})"/>`).join("")}
-<rect x="${padding + 0.5}" y="${padding + 0.5}" width="${s - 1}" height="${s - 1}" rx="${s * GEOMETRY.tileRadius - 0.5}" fill="none" stroke="${c.edge}"/>
-<circle cx="${mid}" cy="${mid}" r="${s * GEOMETRY.disc}" fill="${c.disc}" stroke="${g1}" stroke-opacity="0.3" stroke-width="${Math.max(0.75, s * GEOMETRY.discRing)}"/>
-<path d="M${mid} ${mid}L${mid} ${mid - r}A${r} ${r} 0 ${angle > Math.PI ? 1 : 0} 1 ${end[0]} ${end[1]}Z" fill="url(#a)"/>
-<circle cx="${mid}" cy="${mid}" r="${s * GEOMETRY.hub}" fill="${c.disc}"/>
+<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="${at(0)}" y1="${at(0)}" x2="${at(1)}" y2="${at(1)}"><stop offset="0" stop-color="${TILE[0]}"/><stop offset="1" stop-color="${TILE[1]}"/></linearGradient><linearGradient id="m" gradientUnits="userSpaceOnUse" x1="${at(0.2)}" y1="${at(0.1)}" x2="${at(0.8)}" y2="${at(0.9)}"><stop offset="0" stop-color="${light}"/><stop offset="0.62" stop-color="${shade}"/><stop offset="1" stop-color="${light}"/></linearGradient></defs>
+<rect ${tile} fill="url(#g)"/>
+<rect x="${padding + 0.5}" y="${padding + 0.5}" width="${s - 1}" height="${s - 1}" rx="${s * GEOMETRY.tileRadius - 0.5}" fill="none" stroke="${EDGE}"/>
+<circle cx="${mid}" cy="${mid}" r="${s * GEOMETRY.ring}" fill="none" stroke="url(#m)" stroke-width="${ringWidth(s)}"/>
+<path d="M${mid} ${mid}L${mid} ${mid - r}A${r} ${r} 0 ${angle > Math.PI ? 1 : 0} 1 ${end[0]} ${end[1]}Z" fill="url(#m)"/>
 </svg>`;
 }

@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { formatWhen } from "../lib/events";
+import { formatWhenShort } from "../lib/events";
 import type { Item } from "../lib/types";
 import { Icon } from "./Icon";
 
@@ -19,7 +19,7 @@ interface Props {
 }
 
 export function ItemTile({ item, past = false, meta, onOpen, selecting = false, selected = false, badge, onPointerDown }: Props) {
-  const date = formatWhen(item);
+  const date = formatWhenShort(item);
   // No aria-label: the button is named by its visible content (title, tag,
   // date, notes, meta), so speech-input users can say what they see. Its
   // parts are block-level, so the computed name has word breaks between them.

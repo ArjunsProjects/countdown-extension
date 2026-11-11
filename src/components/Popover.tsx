@@ -1,5 +1,6 @@
 import type { ComponentChildren, HTMLAttributes, RefObject } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
+import { attachLens } from "../lib/lens";
 import { place, type Align } from "../lib/position";
 
 type Props = Omit<HTMLAttributes<HTMLDivElement>, "ref"> & {
@@ -18,6 +19,8 @@ type Props = Omit<HTMLAttributes<HTMLDivElement>, "ref"> & {
  * it always paints above tiles, the header and any stacking context created
  * by glass effects. It stays in its parent in the DOM, so focus order and
  * click-outside checks (element.contains) work as before.
+ *
+ * It is glass with a lens (lib/lens.ts): the page shows through, bent at the rim.
  *
  * Rendered only while open; positioned with position: fixed next to the
  * anchor, flipping above it when there's no room below.
@@ -53,7 +56,9 @@ export function Popover({ anchor, align = "start", matchWidth = false, popoverRe
     const ro = new ResizeObserver(update);
     ro.observe(el);
     ro.observe(target);
+    const removeLens = attachLens(el);
     return () => {
+      removeLens();
       removeEventListener("scroll", update, true);
       removeEventListener("resize", update);
       ro.disconnect();
@@ -62,7 +67,7 @@ export function Popover({ anchor, align = "start", matchWidth = false, popoverRe
   }, []);
 
   return (
-    <div ref={ref} popover="manual" class={`popover${className ? ` ${className}` : ""}`} {...rest}>
+    <div ref={ref} popover="manual" class={`popover lens${className ? ` ${className}` : ""}`} {...rest}>
       {children}
     </div>
   );

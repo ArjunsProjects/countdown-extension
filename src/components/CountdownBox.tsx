@@ -58,7 +58,9 @@ export function CountdownBox({ item, unit: globalUnit, now, completing = false, 
 
   const full = describeRemaining(target, now);
   const text = abbreviate(value);
-  const classes = `countdown${text.length >= 5 ? " countdown--long" : ""}${override ? " countdown--own-unit" : ""}`;
+  // The display face is wide: three characters fit at full size, five a step down, six ("999.9K") two.
+  const fit = text.length >= 6 ? " countdown--long countdown--longer" : text.length >= 4 ? " countdown--long" : "";
+  const classes = `countdown${fit}${override ? " countdown--own-unit" : ""}`;
   // Keyed by unit so switching units replays a short fade; per-second ticks don't.
   const number = (
     <span key={unit} class="countdown__value">

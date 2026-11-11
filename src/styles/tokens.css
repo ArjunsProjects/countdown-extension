@@ -9,8 +9,8 @@
  * (set from the Appearance menu). Requires Chrome 123+.
  *
  * Colour themes: <html data-palette="…"> swaps the --p-* primitives below
- * (accent, gradient, background, glows); every accent-derived token is
- * computed from them. The same colours live in src/lib/palettes.ts for the
+ * (accent, metal, background) and the backdrop; every accent-derived token
+ * is computed from them. The same colours live in src/lib/palettes.ts for the
  * toolbar icon and the swatches; tests/palettes.test.ts keeps them in sync.
  */
 
@@ -30,17 +30,14 @@
   /* ── Text ────────────────────────────────────────────────── */
   --color-text: light-dark(#1b1c1f, #eceef2);
   --color-text-muted: light-dark(#474b54, #b9bcc4);
-  --color-text-subtle: light-dark(#585c66, #a9adb6);
+  --color-text-subtle: light-dark(#50545d, #a9adb6);
   --color-text-disabled: light-dark(#8b8f98, #6e727a);
 
-  /* ── Palette primitives (Indigo; overridden per palette below) ── */
-  --p-accent-l: #3451d1;     --p-accent-d: #a3b2ff;
-  --p-grad-1-l: #3a54d6;     --p-grad-2-l: #6a46d4;
-  --p-grad-1-d: #8fa2ff;     --p-grad-2-d: #b79cff;
-  --p-bg-l: #eef0f6;         --p-bg-d: #0c0d12;
-  --p-glow-1-l: rgb(122 140 255 / 0.38);  --p-glow-1-d: rgb(79 99 230 / 0.32);
-  --p-glow-2-l: rgb(206 150 255 / 0.32);  --p-glow-2-d: rgb(150 80 220 / 0.24);
-  --p-glow-3-l: rgb(110 214 200 / 0.3);   --p-glow-3-d: rgb(20 150 140 / 0.2);
+  /* ── Palette primitives (Chrome; overridden per palette below) ── */
+  --p-accent-l: #3a4358;     --p-accent-d: #d3d9e6;
+  --p-grad-1-l: #6a7082;     --p-grad-2-l: #16181f;
+  --p-grad-1-d: #ffffff;     --p-grad-2-d: #9aa1b3;
+  --p-bg-l: #edeef2;         --p-bg-d: #09090c;
   --p-on-accent-l: #ffffff;  --p-on-accent-d: #0d0f1a;
   --p-danger-l: #b3261f;     --p-danger-d: #ff9d94;
 
@@ -73,25 +70,63 @@
   --color-accent-inverse: light-dark(var(--p-accent-d), var(--p-accent-l));
 
   /* ── Glass ─────────────────────────────────────────────────────
-     Translucent fill + backdrop blur + a bright 1px top edge, over the
-     background gradient. Opacities are set so text keeps AA contrast
-     even over the most saturated part of the gradient (checked with all
-     three glows stacked at peak strength and the 170% blur saturation). */
-  --glass-fill: light-dark(rgb(255 255 255 / 0.62), rgb(30 32 42 / 0.55));
-  --glass-fill-hover: light-dark(rgb(255 255 255 / 0.8), rgb(42 45 58 / 0.62));
-  --glass-fill-muted: light-dark(rgb(255 255 255 / 0.4), rgb(30 32 42 / 0.36));
-  --glass-fill-strong: light-dark(rgb(255 255 255 / 0.86), rgb(26 28 36 / 0.88));
-  --glass-edge: light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.1));
-  --glass-highlight: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.1));
+     Two weights of one material, over the backdrop:
+     · tiles: a translucent fill, backdrop blur, one bright rim. No outline;
+       the rim and a soft shadow give the edge.
+     · floating bars and menus (.lens): the same, plus a rim that bends what's
+       behind it (lib/lens.ts).
+     The fills are checked by `npm run backdrops`: text keeps 4.5:1 on a tile
+     over the brightest or darkest point of every backdrop, after the 170%
+     saturation. */
+  --glass-fill: light-dark(rgb(255 255 255 / 0.5), rgb(28 30 35 / 0.5));
+  --glass-fill-hover: light-dark(rgb(255 255 255 / 0.68), rgb(44 47 55 / 0.6));
+  --glass-fill-muted: light-dark(rgb(255 255 255 / 0.3), rgb(28 30 35 / 0.3));
+  --glass-fill-strong: light-dark(rgb(255 255 255 / 0.8), rgb(24 26 31 / 0.82));
+  --glass-edge: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.09));
+  --glass-highlight:
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.13)),
+    inset 0 -1px 0 light-dark(rgb(255 255 255 / 0.25), rgb(0 0 0 / 0.18));
+  /* An outline for solid surfaces, which have no rim to show against the page. */
+  --glass-ring: 0 0 0 0 transparent;
   --glass-blur: blur(24px) saturate(170%);
+  /* The lens: what a floating surface does to the page behind it. lens.ts
+     sets --lens to its own filter (a bent rim around a frosted middle);
+     until then, and where that isn't supported, it's plain frosted glass. */
+  --lens-blur: 14px;
+  --lens-rim:
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.24)),
+    inset 0 -1px 0 light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.07)),
+    inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.32), rgb(255 255 255 / 0.07));
 
-  /* ── Gradients ───────────────────────────────────────────── */
-  --gradient-bg:
-    radial-gradient(60% 45% at 0% 0%, light-dark(var(--p-glow-1-l), var(--p-glow-1-d)), transparent 70%),
-    radial-gradient(55% 40% at 100% 12%, light-dark(var(--p-glow-2-l), var(--p-glow-2-d)), transparent 70%),
-    radial-gradient(70% 45% at 40% 100%, light-dark(var(--p-glow-3-l), var(--p-glow-3-d)), transparent 70%);
-  --gradient-accent-2: light-dark(var(--p-grad-2-l), var(--p-grad-2-d));
-  --gradient-accent: linear-gradient(135deg, light-dark(var(--p-grad-1-l), var(--p-grad-1-d)), var(--gradient-accent-2));
+  /* ── Backdrop and metal ──────────────────────────────────────
+     The backdrop is a sheet of liquid metal baked per theme and mode
+     (scripts/make-backdrops.mjs → public/backdrops/), with a film grain
+     over it so its soft ramps don't band. */
+  --backdrop-l: url("/backdrops/chrome-light.webp");
+  --backdrop-d: url("/backdrops/chrome-dark.webp");
+  --backdrop: var(--backdrop-l);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 .22'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* The metal of filled controls: light, shade, light, as a polished bar
+     shows the room. Dark metal under white text in light mode, bright metal
+     under near-black in dark mode; tests/palettes.test.ts checks the text on
+     both ends, and everything between is a mix of the two. */
+  --metal-light: light-dark(var(--p-grad-1-l), var(--p-grad-1-d));
+  --metal-shade: light-dark(var(--p-grad-2-l), var(--p-grad-2-d));
+  --gradient-accent-2: var(--metal-shade);
+  --gradient-accent: linear-gradient(172deg, var(--metal-light) 4%, var(--metal-shade) 58%, var(--metal-light) 100%);
+  /* The rim of a metal control: a line of light above, a line of shade below. */
+  --metal-rim:
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.38), rgb(255 255 255 / 0.9)),
+    inset 0 -1px 0 light-dark(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.2));
+  /* Black chrome: the countdown box, like the logo's tile. It is the same in
+     light and dark mode; what sits on it reads the dark-mode colours. */
+  --chrome-tile: linear-gradient(156deg, #2b2d38 0%, #0d0d11 40%, #050506 60%, #1d1e27 100%);
+  --chrome-tile-dim: linear-gradient(156deg, #202128 0%, #121216 100%);
+  --chrome-edge: rgb(255 255 255 / 0.16);
+  /* The colours that part at the edge of a bead of metal. */
+  --chrome-iris: linear-gradient(140deg, #a8e6ff 0%, rgb(255 255 255 / 0.28) 26%, #ffb680 50%, rgb(255 255 255 / 0.16) 72%, #cdb6ff 100%);
+  /* Metal for the numbers: white running into their colour and out again. */
+  --gradient-text: linear-gradient(180deg, #ffffff 24%, currentColor 66%, color-mix(in oklab, currentColor 72%, #ffffff) 100%);
 
   /* ── Elevation ───────────────────────────────────────────── */
   --shadow-tile:
@@ -123,7 +158,9 @@
   --cat-slate-subtle: light-dark(rgb(76 86 102 / 0.1), rgb(185 194 207 / 0.14));
 
   /* ── Typography ──────────────────────────────────────────── */
-  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Instrument Sans Variable", "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Wide and rounded, for the few things said large: numbers, headings, the wordmark. */
+  --font-display: "Unbounded Variable", "Unbounded", var(--font-sans);
   /* size / line-height pairs on a 4px baseline (at the default 16px root).
      In rem so text follows Chrome's font-size setting and OS text scaling;
      the px values are what they come to by default. */
@@ -179,68 +216,72 @@
   }
 }
 
+/* The dark backdrop: when the system is dark and the theme isn't forced light, or the theme is forced dark. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --backdrop: var(--backdrop-d);
+  }
+}
+
+:root[data-theme="dark"] {
+  --backdrop: var(--backdrop-d);
+}
+
 /* ── Palettes ─────────────────────────────────────────────────
    Values match src/lib/palettes.ts. Measured contrast is in DESIGN.md. */
-:root[data-palette="lagoon"] {
-  --p-accent-l: #0a6378;     --p-accent-d: #7fd3e6;
-  --p-grad-1-l: #0b7d96;     --p-grad-2-l: #2f5fcf;
-  --p-grad-1-d: #7fd8ea;     --p-grad-2-d: #97b4ff;
-  --p-bg-l: #ecf3f6;         --p-bg-d: #091115;
-  --p-glow-1-l: rgb(80 200 235 / 0.38);   --p-glow-1-d: rgb(50 124 146 / 0.32);
-  --p-glow-2-l: rgb(120 160 255 / 0.32);  --p-glow-2-d: rgb(74 99 158 / 0.24);
-  --p-glow-3-l: rgb(110 220 190 / 0.3);   --p-glow-3-d: rgb(68 136 118 / 0.2);
+:root[data-palette="holo"] {
+  --backdrop-l: url("/backdrops/holo-light.webp");
+  --backdrop-d: url("/backdrops/holo-dark.webp");
+  --p-accent-l: #6a3fc8;     --p-accent-d: #cdbcff;
+  --p-grad-1-l: #6f5ad8;     --p-grad-2-l: #a8348f;
+  --p-grad-1-d: #d9f2ff;     --p-grad-2-d: #d6a8ff;
+  --p-bg-l: #f1eff7;         --p-bg-d: #0b0a10;
 }
 
-:root[data-palette="fern"] {
-  --p-accent-l: #256b45;     --p-accent-d: #8fd8ad;
-  --p-grad-1-l: #2a8458;     --p-grad-2-l: #11737a;
-  --p-grad-1-d: #8fdcae;     --p-grad-2-d: #7ccfd0;
-  --p-bg-l: #edf3ef;         --p-bg-d: #0a110d;
-  --p-glow-1-l: rgb(120 215 165 / 0.38);  --p-glow-1-d: rgb(74 133 102 / 0.32);
-  --p-glow-2-l: rgb(170 220 130 / 0.32);  --p-glow-2-d: rgb(105 136 81 / 0.24);
-  --p-glow-3-l: rgb(110 190 235 / 0.3);   --p-glow-3-d: rgb(68 118 146 / 0.2);
+:root[data-palette="rose"] {
+  --backdrop-l: url("/backdrops/rose-light.webp");
+  --backdrop-d: url("/backdrops/rose-dark.webp");
+  --p-accent-l: #a02278;     --p-accent-d: #ffb0de;
+  --p-grad-1-l: #bf3c74;     --p-grad-2-l: #6d1740;
+  --p-grad-1-d: #fff0f5;     --p-grad-2-d: #f296ba;
+  --p-bg-l: #f7eff2;         --p-bg-d: #100a0c;
 }
 
-:root[data-palette="orchid"] {
-  --p-accent-l: #7a2ec4;     --p-accent-d: #d4aaff;
-  --p-grad-1-l: #7a3ae6;     --p-grad-2-l: #b0349c;
-  --p-grad-1-d: #c7a3ff;     --p-grad-2-d: #f0a6dc;
-  --p-bg-l: #f3eff8;         --p-bg-d: #100c15;
-  --p-glow-1-l: rgb(196 150 255 / 0.38);  --p-glow-1-d: rgb(122 93 158 / 0.32);
-  --p-glow-2-l: rgb(255 150 210 / 0.32);  --p-glow-2-d: rgb(158 93 130 / 0.24);
-  --p-glow-3-l: rgb(140 150 255 / 0.3);   --p-glow-3-d: rgb(87 93 158 / 0.2);
-}
-
-/* Warm: amber buttons need dark text, and Overdue moves to crimson so it
-   stays well apart from the amber accent. */
-:root[data-palette="dune"] {
-  --p-accent-l: #8a5200;     --p-accent-d: #f2c27c;
-  --p-grad-1-l: #e09a2c;     --p-grad-2-l: #c9772a;
-  --p-grad-1-d: #f5cd86;     --p-grad-2-d: #f2a77a;
-  --p-bg-l: #f6f2ec;         --p-bg-d: #120f0b;
-  --p-glow-1-l: rgb(255 200 120 / 0.38);  --p-glow-1-d: rgb(158 124 74 / 0.32);
-  --p-glow-2-l: rgb(255 160 130 / 0.32);  --p-glow-2-d: rgb(158 99 81 / 0.24);
-  --p-glow-3-l: rgb(200 210 150 / 0.3);   --p-glow-3-d: rgb(124 130 93 / 0.2);
-  --p-on-accent-l: #1b1c1f;
+/* Warm: Overdue moves to crimson so it stays well apart from the copper accent. */
+:root[data-palette="ember"] {
+  --backdrop-l: url("/backdrops/ember-light.webp");
+  --backdrop-d: url("/backdrops/ember-dark.webp");
+  --p-accent-l: #a34408;     --p-accent-d: #ffb98a;
+  --p-grad-1-l: #b9501a;     --p-grad-2-l: #5e2506;
+  --p-grad-1-d: #fff0e0;     --p-grad-2-d: #f3a064;
+  --p-bg-l: #f6f0ea;         --p-bg-d: #110b07;
   --p-danger-l: #a3124f;     --p-danger-d: #ff9dbc;
 }
 
-:root[data-palette="graphite"] {
-  --p-accent-l: #3f4a5c;     --p-accent-d: #c8d0dc;
-  --p-grad-1-l: #4f5a6e;     --p-grad-2-l: #262d3a;
-  --p-grad-1-d: #dfe4ec;     --p-grad-2-d: #a7b2c4;
-  --p-bg-l: #eff0f2;         --p-bg-d: #0c0d0f;
-  --p-glow-1-l: rgb(150 165 190 / 0.38);  --p-glow-1-d: rgb(93 102 118 / 0.32);
-  --p-glow-2-l: rgb(175 175 195 / 0.32);  --p-glow-2-d: rgb(108 108 121 / 0.24);
-  --p-glow-3-l: rgb(160 185 190 / 0.3);   --p-glow-3-d: rgb(99 115 118 / 0.2);
+:root[data-palette="cobalt"] {
+  --backdrop-l: url("/backdrops/cobalt-light.webp");
+  --backdrop-d: url("/backdrops/cobalt-dark.webp");
+  --p-accent-l: #2548c2;     --p-accent-d: #a9bfff;
+  --p-grad-1-l: #3d60d6;     --p-grad-2-l: #142672;
+  --p-grad-1-d: #eef3ff;     --p-grad-2-d: #8ea8f6;
+  --p-bg-l: #edf0f7;         --p-bg-d: #080a11;
 }
 
-/* Clear: Indigo's colours on solid surfaces, no glows. */
+:root[data-palette="jade"] {
+  --backdrop-l: url("/backdrops/jade-light.webp");
+  --backdrop-d: url("/backdrops/jade-dark.webp");
+  --p-accent-l: #1d6947;     --p-accent-d: #9be0bd;
+  --p-grad-1-l: #28795a;     --p-grad-2-l: #0c3b29;
+  --p-grad-1-d: #eafaf1;     --p-grad-2-d: #7fcfa8;
+  --p-bg-l: #edf3ef;         --p-bg-d: #070c09;
+}
+
+/* Clear: Chrome's colours on solid surfaces, no backdrop. */
 :root[data-palette="clear"] {
+  --backdrop-l: none;
+  --backdrop-d: none;
+  --grain: none;
   --p-bg-l: #f2f3f6;         --p-bg-d: #111216;
-  --p-glow-1-l: transparent; --p-glow-1-d: transparent;
-  --p-glow-2-l: transparent; --p-glow-2-d: transparent;
-  --p-glow-3-l: transparent; --p-glow-3-d: transparent;
 }
 
 /* ── Solid surfaces: the Clear palette, and anyone with Reduce transparency on ── */
@@ -249,6 +290,7 @@
   --glass-fill-hover: light-dark(#f4f5f9, #262934);
   --glass-fill-muted: light-dark(#f4f5f9, #181a21);
   --glass-fill-strong: light-dark(#ffffff, #1d1f27);
+  --glass-ring: 0 0 0 0.5px var(--color-border-strong);
   --glass-blur: none;
 }
 
@@ -258,6 +300,7 @@
     --glass-fill-hover: light-dark(#f4f5f9, #262934);
     --glass-fill-muted: light-dark(#f4f5f9, #181a21);
     --glass-fill-strong: light-dark(#ffffff, #1d1f27);
+    --glass-ring: 0 0 0 0.5px var(--color-border-strong);
     --glass-blur: none;
   }
 }

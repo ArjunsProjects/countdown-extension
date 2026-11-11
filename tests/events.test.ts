@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { toLocalISO } from "../src/lib/dates";
-import { durationOf, endOf, formatClockRangeShort, formatDuration, formatWhen, phaseOf } from "../src/lib/events";
+import { durationOf, endOf, formatClockRangeShort, formatDuration, formatWhen, formatWhenShort, phaseOf } from "../src/lib/events";
 import { googleCalendarUrl } from "../src/lib/gcal";
 import { buildIcs } from "../src/lib/ics";
 import { parseIcs } from "../src/lib/ics-import";
@@ -88,6 +88,16 @@ describe("dates with an end", () => {
     expect(formatWhen(event(local(2026, 11, 10), local(2026, 11, 13), { allDay: true }))).toBe("Tuesday, 10 November – Thursday, 12 November 2026");
     expect(formatWhen(event(local(2026, 12, 30), local(2027, 1, 3), { allDay: true }))).toBe("Wednesday, 30 December 2026 – Saturday, 2 January 2027");
     expect(formatWhen(event(local(2026, 11, 11), undefined, { allDay: true }))).toBe("Wednesday, 11 November 2026");
+  });
+
+  it("says it briefly in a list row, with the year only when it isn't this one", () => {
+    const now = new Date(2026, 10, 3);
+    expect(formatWhenShort(event(local(2026, 11, 10, 9, 30), local(2026, 11, 10, 11)), now)).toBe("Tue 10 Nov, 9:30\u00a0–\u00a011:00\u00a0AM");
+    expect(formatWhenShort(event(local(2026, 11, 12, 23, 59)), now)).toBe("Thu 12 Nov, 11:59\u00a0PM");
+    expect(formatWhenShort(event(local(2026, 11, 10, 21), local(2026, 11, 11, 2)), now)).toBe("Tue 10 Nov, 9:00\u00a0PM – Wed 11 Nov, 2:00\u00a0AM");
+    expect(formatWhenShort(event(local(2026, 11, 10), local(2026, 11, 13), { allDay: true }), now)).toBe("Tue 10 Nov – Thu 12 Nov");
+    expect(formatWhenShort(event(local(2026, 11, 11), undefined, { allDay: true }), now)).toBe("Wed 11 Nov");
+    expect(formatWhenShort(event(local(2027, 1, 4, 9)), now)).toBe("Mon 4 Jan 2027, 9:00\u00a0AM");
   });
 
   it("shortens ranges for calendar blocks", () => {

@@ -103,8 +103,10 @@ describe("parsePrefs", () => {
       unit: "hours",
     });
     expect(parsePrefs({ unit: "weeks", theme: "dark" })).toMatchObject({ unit: "days", theme: "dark" });
-    expect(parsePrefs({ palette: "lagoon", liveIcon: false })).toMatchObject({ palette: "lagoon", liveIcon: false });
-    expect(parsePrefs({ palette: "neon", liveIcon: "no" })).toMatchObject({ palette: "indigo", liveIcon: true });
+    expect(parsePrefs({ palette: "jade", liveIcon: false })).toMatchObject({ palette: "jade", liveIcon: false });
+    // A theme from before 1.6.0 becomes the metal nearest it.
+    expect(parsePrefs({ palette: "lagoon" })).toMatchObject({ palette: "cobalt" });
+    expect(parsePrefs({ palette: "neon", liveIcon: "no" })).toMatchObject({ palette: "chrome", liveIcon: true });
   });
 
   it("migrates the old single Past section's collapsed state to Overdue", () => {

@@ -1,4 +1,4 @@
-import { formatClock, formatDay, formatItemDate } from "./dates";
+import { formatClock, formatDay, formatItemDate, formatShortDateTime } from "./dates";
 import type { Item } from "./types";
 
 // Events with an end. A Due item is a moment (its deadline); a Starts item
@@ -103,6 +103,27 @@ export function formatWhen(item: Timing): string {
   const e = new Date(end);
   if (sameDay(start, e)) return `${formatDay(start)}, ${formatClockRange(start, e)}`;
   return `${formatItemDate(start)} – ${formatDay(e, e.getFullYear() !== start.getFullYear())}, ${formatClock(e)}`;
+}
+
+/**
+ * The same line for a row in the list, where it has to fit beside a count:
+ *   Tue 10 Nov, 9:30 – 11:00 AM
+ *   Tue 10 Nov – Thu 12 Nov                      (all-day, several days)
+ *   Tue 10 Nov, 9:00 PM – Wed 11 Nov, 2:00 AM
+ * The year is only said when it isn't this one. The whole date is in the item's details.
+ */
+export function formatWhenShort(item: Timing, now = new Date()): string {
+  const day = (d: Date) => formatShortDateTime(d, true, now);
+  const start = new Date(item.dateTime);
+  const end = endOf(item);
+  if (item.allDay) {
+    const last = end === null ? start : nextDay(new Date(end), -1);
+    return sameDay(start, last) || last < start ? day(start) : `${day(start)} – ${day(last)}`;
+  }
+  if (end === null) return `${day(start)}, ${formatClock(start)}`;
+  const e = new Date(end);
+  if (sameDay(start, e)) return `${day(start)}, ${formatClockRange(start, e)}`;
+  return `${day(start)}, ${formatClock(start)} – ${day(e)}, ${formatClock(e)}`;
 }
 
 /** "45 min", "1 hr", "1 hr 30 min", "2 hrs", "1 day", "3 days". */

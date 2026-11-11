@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "preact/hooks";
-import { PALETTES, paletteById, type Palette, type PaletteId } from "../lib/palettes";
+import { ON_ACCENT, PALETTES, paletteById, type Palette, type PaletteId } from "../lib/palettes";
 import type { Theme } from "../lib/storage";
 import { remindersDenied, remindersOn, setRemindersOn } from "../state/reminders";
 import { prefs, setPrefs } from "../state/store";
@@ -49,11 +49,12 @@ function swatchStyle(p: Palette): Record<string, string> {
     const accent = ld(p.light.accent, p.dark.accent);
     return { background: ld("#ffffff", "#1d1f27"), color: accent, "--swatch-ring": accent };
   }
+  // The same sweep of light, shade, light as the buttons.
   const [l1, l2] = p.light.gradient;
   const [d1, d2] = p.dark.gradient;
   return {
-    background: `linear-gradient(135deg, ${ld(l1, d1)}, ${ld(l2, d2)})`,
-    color: ld(p.light.onAccent ?? "#ffffff", p.dark.onAccent ?? "#0d0f1a"),
+    background: `linear-gradient(160deg, ${ld(l1, d1)} 8%, ${ld(l2, d2)} 58%, ${ld(l1, d1)} 96%)`,
+    color: ld(ON_ACCENT.light, ON_ACCENT.dark),
   };
 }
 

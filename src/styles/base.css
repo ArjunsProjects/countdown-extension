@@ -17,18 +17,18 @@ body {
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: var(--leading-base);
-  font-feature-settings: "cv11", "ss01"; /* Inter: single-storey a, open digits */
   -webkit-font-smoothing: antialiased;
 }
 
-/* The background gradient is fixed to the panel so glass surfaces
-   scroll over it and blur different parts of it. */
+/* The backdrop is fixed to the panel so glass surfaces scroll over it and
+   blur different parts of it. Grain goes over the mesh in soft light. */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: var(--gradient-bg);
+  background: var(--grain), var(--backdrop) center / cover no-repeat;
+  background-blend-mode: soft-light, normal;
   pointer-events: none;
 }
 

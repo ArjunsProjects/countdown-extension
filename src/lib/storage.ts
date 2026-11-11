@@ -1,6 +1,6 @@
 import { MAX_CUSTOM_DATES, type RepeatEnd, type RepeatRule, type Series } from "./recurrence";
 import { CATEGORY_COLORS, MAX_CATEGORY_NAME, type Category } from "./categories";
-import { DEFAULT_PALETTE, PALETTE_IDS, type PaletteId } from "./palettes";
+import { DEFAULT_PALETTE, paletteId, type PaletteId } from "./palettes";
 import { DEFAULT_REMINDERS, parseReminderDefaults, type ReminderDefaults } from "./reminders";
 import { isValidTimeZone } from "./timezone";
 import type { CompletionRecord, Item, Unit } from "./types";
@@ -152,7 +152,7 @@ export function parsePrefs(v: unknown): Prefs {
   return {
     unit: UNITS_SET.has(o.unit) ? (o.unit as Unit) : DEFAULT_PREFS.unit,
     theme: THEMES.has(o.theme) ? (o.theme as Theme) : DEFAULT_PREFS.theme,
-    palette: PALETTE_IDS.has(o.palette as string) ? (o.palette as PaletteId) : DEFAULT_PREFS.palette,
+    palette: paletteId(o.palette),
     liveIcon: bool(o.liveIcon, DEFAULT_PREFS.liveIcon),
     // Before the Overdue/Completed split, the single bottom section was "pastCollapsed".
     overdueCollapsed: bool(o.overdueCollapsed, bool(o.pastCollapsed, DEFAULT_PREFS.overdueCollapsed)),

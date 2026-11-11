@@ -1,4 +1,6 @@
+import { useEffect, useRef } from "preact/hooks";
 import { nextUnit, UNIT_LABEL } from "../lib/countdown";
+import { attachLens } from "../lib/lens";
 import type { Unit } from "../lib/types";
 import { enterSelection, exitSelection, isSelecting, selected, selectionMode, setSelected } from "../state/selection";
 import { setPrefs } from "../state/store";
@@ -21,8 +23,12 @@ export function Header({ unit, onNew, onNewCategory, selectable }: Props) {
   const count = selectable.filter((k) => selected.value.has(k)).length;
   const all = count > 0 && count === selectable.length;
 
+  const glass = useRef<HTMLDivElement>(null);
+  useEffect(() => attachLens(glass.current!, { bezel: 16, depth: 34, frost: 10 }), []);
+
   return (
     <header class="header grid-row">
+      <div ref={glass} class="header__glass lens" aria-hidden="true" />
       <h1 class="visually-hidden">Countdown</h1>
       <div class="select-cell" inert={!selecting}>
         <Checkbox

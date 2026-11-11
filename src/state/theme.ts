@@ -1,5 +1,5 @@
 import { computed, effect, signal } from "@preact/signals";
-import type { PaletteId } from "../lib/palettes";
+import { DEFAULT_PALETTE, type PaletteId } from "../lib/palettes";
 import type { Theme } from "../lib/storage";
 import { prefs, setPrefs } from "./store";
 
@@ -18,10 +18,10 @@ export function applyTheme(theme: Theme) {
   else root.dataset.theme = theme;
 }
 
-/** Indigo is the default token set; other palettes override it via data-palette. */
+/** Chrome is the default token set; other palettes override it via data-palette. */
 export function applyPalette(palette: PaletteId) {
   const root = document.documentElement;
-  if (palette === "indigo") delete root.dataset.palette;
+  if (palette === DEFAULT_PALETTE) delete root.dataset.palette;
   else root.dataset.palette = palette;
 }
 

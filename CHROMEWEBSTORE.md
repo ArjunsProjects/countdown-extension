@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — Countdown
 
-> Last Updated: 2026-11-03
+> Last Updated: 2026-11-11
 
 Everything the Chrome Developer Dashboard asks for, ready to copy.
 
@@ -75,19 +75,19 @@ English
 
 ### Screenshot Notes
 
-Following the store's [listing guidance](https://developer.chrome.com/docs/webstore/best-listing): five full-bleed 1280×800 images with square corners, one feature each, a short headline and one line of text, a single callout pointing at the feature, and branding that matches the icon. Every panel image is a real capture of the current build, not a mock-up. Upload them in this order:
+Following the store's [listing guidance](https://developer.chrome.com/docs/webstore/best-listing) and [image rules](https://developer.chrome.com/docs/webstore/images): five full-bleed 1280×800 images with square corners and no transparency, one idea each, a short headline with at most one line under it, and branding that matches the icon. Every panel image is a real capture of the current build, not a mock-up; the ground behind them is the app's own backdrop, drawn at the image's size. 1.6.0 changes the whole look and the icon, so all five, both promo images and the store icon are replaced. Upload them in this order:
 
-1. **Every deadline, counting down.** The panel docked beside a course page in Chrome, with the toolbar icon's "2d" badge called out.
-2. **Colour-coded categories.** Mid-drag: "Flight to Lisbon → Personal", with the Personal section lit as the drop target.
-3. **Repeats that number themselves.** A weekly "Chapter {n} Homework" series open, listing Chapter 4–9 with their dates.
-4. **Bring in any calendar.** An import preview: three new events marked Import and one greyed out as Already added.
-5. **Make it yours.** Lagoon (light) with Appearance open beside Orchid (dark), and three toolbar icons sweeping from 9d to 5h.
+1. **Every deadline, counting down.** Chrome, the default theme, in dark mode: the list in the side panel, in front of the week calendar, with the logo and name.
+2. **The calendar in its own tab.** The week view in light mode, exactly as it appears, with no text added.
+3. **A full calendar, beside any page.** Three side panels in light mode: Day, 3 days and Month.
+4. **A whole schedule in one go.** A weekly numbered series open beside an import preview with a duplicate marked Already added.
+5. **Seven themes, light and dark.** Holo (dark) with Appearance open, Ember (light), and Jade (dark) on the 3-day calendar.
 
-1.1.0 adds time ranges and locations, which only appear on events that have them, so these five screenshots are still accurate. 1.2.0 adds the calendar, the biggest new feature since launch, so a sixth screenshot of the week view in a tab (a class timetable works well) is worth adding; it isn't made yet.
+The promo tile and marquee are the brand alone, as the store asks: the logo on black liquid chrome (not white or light grey), with the name on the marquee only, so both read at half size.
 
-The promo tile and marquee use the saturated accent gradient (not white or light grey), the logo and name, and little text, so they read at half size.
+The store icon (`public/icons/icon-128.png`) is the new logo: 128×128 with the artwork inside the middle 96×96 and transparent padding round it, as the image rules ask. `store-assets/logo-512.png` is the same drawing for anywhere a larger one is wanted.
 
-**Regenerating** after UI changes: with a build served by `vite preview --port 4173`, run `bash scripts/screenshots.sh`. `store-assets/scenes.mjs` loads each scene's data into the real panel and performs the interaction; `store-assets/render.mjs` composes the final images.
+**Regenerating** after UI changes: with a build served by `vite preview --port 4173`, run `bash scripts/screenshots.sh` (and `npm run icons -- --store` first if the logo changed). `store-assets/scenes.mjs` loads each scene's data into the real panel and performs the interaction; `store-assets/render.mjs` composes the final images.
 
 ## Permissions Justification
 
@@ -150,6 +150,7 @@ The source is [PRIVACY.md](PRIVACY.md). Keep it consistent with the Privacy & Da
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
+| 1.6.0 | 2026-11-11 | A new look, liquid chrome: black countdown boxes with their numbers in metal, glass tiles over a backdrop of folded metal, new fonts (Unbounded and Instrument Sans, bundled), and a new logo and toolbar icon. The seven themes are now Chrome (default), Holo, Rose, Ember, Cobalt, Jade and Clear; a theme chosen earlier becomes the nearest of these. No new permissions and no change to what is stored or sent. Listing: new icon, screenshots and promo images. Includes 1.5.0 | Draft |
 | 1.5.0 | 2026-11-03 | Reminders: a notification before deadlines and events, even with the side panel closed, with Mark done and Snooze. Defaults of 1 day and 1 hour before deadlines and 15 minutes before events, or a different time (or two, or none) per item or repeating series. Missed reminders show when Chrome starts, and things completed on another computer don't remind you. Adds the optional `notifications` permission, asked for only when reminders are switched on. Includes 1.4.0 | Draft |
 | 1.4.0 | 2026-11-03 | Edit on the calendar: click or drag on empty time to add an event from a small popover (title, Due or Starts, category), drag events to move them, and drag the bottom edge to change when they end, with Undo. Alt and the arrow keys do the same from the keyboard. Includes 1.3.0 | Draft |
 | 1.3.0 | 2026-11-03 | Sync between computers through Chrome sync: lists merge (never overwrite), duplicates are kept once, edits, completions and deletions (with Undo) reach every computer, and repeating series sync as rules. A switch and status in Appearance, and a 30-day restore of each computer's list from before its first sync. Short description no longer says the data stays on the device. Includes 1.2.0 | Draft |

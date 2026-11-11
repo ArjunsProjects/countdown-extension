@@ -1,27 +1,23 @@
-// Colour themes ("palettes"). The panel's CSS has one :root[data-palette]
-// block per palette in styles/tokens.css; this module carries the same
-// colours for code that can't read CSS: the settings swatches and the
-// toolbar icon the service worker draws. tests/palettes.test.ts checks the
-// two stay in sync.
+// Colour themes ("palettes"): each is a metal. The panel's CSS has one
+// :root[data-palette] block per theme in styles/tokens.css; this module
+// carries the same colours for code that can't read CSS: the settings
+// swatches, the toolbar icon the service worker draws, and the backdrops
+// baked by scripts/make-backdrops.mjs. tests/palettes.test.ts checks the two
+// stay in sync and that button text is readable on every stop of the metal.
 //
-// Every palette was measured before it went in (see DESIGN.md): accent text
-// stays ≥ 4.5:1 on its tinted countdown box over the worst case of its own
-// glows, button text passes on the gradient, and the accent stays well away
-// from the red that means Overdue.
+// The bake checks the rest (see DESIGN.md): accent text stays ≥ 4.5:1 on a
+// tile over the worst point of its own backdrop, and the accent stays well
+// away from the red that means Overdue.
 
-export type PaletteId = "indigo" | "lagoon" | "fern" | "orchid" | "dune" | "graphite" | "clear";
-
-/** An rgb triplet and its opacity in the background gradient. */
-export type Glow = readonly [r: number, g: number, b: number, alpha: number];
+export type PaletteId = "chrome" | "holo" | "rose" | "ember" | "cobalt" | "jade" | "clear";
 
 export interface PaletteMode {
   accent: string;
-  /** The 135° accent gradient: buttons, the sweep in the logo. */
+  /** The metal of filled buttons: its light and its shade. Dark mode's pair also draws the toolbar icon. */
   gradient: readonly [string, string];
   bg: string;
-  glows: readonly [Glow, Glow, Glow];
-  /** Text on the gradient, when it isn't the default (white in light, near-black in dark). */
-  onAccent?: string;
+  /** The backdrop's sheet of metal: its shade at one side, at the other, and its light. */
+  sheet: readonly [string, string, string];
 }
 
 export interface Palette {
@@ -29,59 +25,76 @@ export interface Palette {
   name: string;
   light: PaletteMode;
   dark: PaletteMode;
-  /** Solid surfaces instead of glass. */
+  /** A thin-film sheen over the backdrop, 0–1: the colours of oil on water. */
+  film?: number;
+  /** Solid surfaces instead of glass, and no backdrop. */
   solid?: boolean;
 }
 
+/** Text on the metal: white on the dark metal of light mode, near-black on the bright metal of dark mode. */
+export const ON_ACCENT = { light: "#ffffff", dark: "#0d0f1a" } as const;
+
 export const PALETTES: readonly Palette[] = [
   {
-    id: "indigo",
-    name: "Indigo",
-    light: { accent: "#3451d1", gradient: ["#3a54d6", "#6a46d4"], bg: "#eef0f6", glows: [[122, 140, 255, 0.38], [206, 150, 255, 0.32], [110, 214, 200, 0.3]] },
-    dark: { accent: "#a3b2ff", gradient: ["#8fa2ff", "#b79cff"], bg: "#0c0d12", glows: [[79, 99, 230, 0.32], [150, 80, 220, 0.24], [20, 150, 140, 0.2]] },
+    id: "chrome",
+    name: "Chrome",
+    light: { accent: "#3a4358", gradient: ["#6a7082", "#16181f"], bg: "#edeef2", sheet: ["#5d6270", "#7d8496", "#ffffff"] },
+    dark: { accent: "#d3d9e6", gradient: ["#ffffff", "#9aa1b3"], bg: "#09090c", sheet: ["#050506", "#121319", "#c9cedb"] },
   },
   {
-    id: "lagoon",
-    name: "Lagoon",
-    light: { accent: "#0a6378", gradient: ["#0b7d96", "#2f5fcf"], bg: "#ecf3f6", glows: [[80, 200, 235, 0.38], [120, 160, 255, 0.32], [110, 220, 190, 0.3]] },
-    dark: { accent: "#7fd3e6", gradient: ["#7fd8ea", "#97b4ff"], bg: "#091115", glows: [[50, 124, 146, 0.32], [74, 99, 158, 0.24], [68, 136, 118, 0.2]] },
+    id: "holo",
+    name: "Holo",
+    film: 0.38,
+    light: { accent: "#6a3fc8", gradient: ["#6f5ad8", "#a8348f"], bg: "#f1eff7", sheet: ["#8f86c8", "#c08ab8", "#ffffff"] },
+    dark: { accent: "#cdbcff", gradient: ["#d9f2ff", "#d6a8ff"], bg: "#0b0a10", sheet: ["#07060b", "#15121f", "#cfc6ef"] },
   },
   {
-    id: "fern",
-    name: "Fern",
-    light: { accent: "#256b45", gradient: ["#2a8458", "#11737a"], bg: "#edf3ef", glows: [[120, 215, 165, 0.38], [170, 220, 130, 0.32], [110, 190, 235, 0.3]] },
-    dark: { accent: "#8fd8ad", gradient: ["#8fdcae", "#7ccfd0"], bg: "#0a110d", glows: [[74, 133, 102, 0.32], [105, 136, 81, 0.24], [68, 118, 146, 0.2]] },
+    id: "rose",
+    name: "Rose",
+    film: 0.14,
+    light: { accent: "#a02278", gradient: ["#bf3c74", "#6d1740"], bg: "#f7eff2", sheet: ["#c9879f", "#dba0b0", "#fff7fa"] },
+    dark: { accent: "#ffb0de", gradient: ["#fff0f5", "#f296ba"], bg: "#100a0c", sheet: ["#0a0507", "#1c0d14", "#f0b4cb"] },
   },
   {
-    id: "orchid",
-    name: "Orchid",
-    light: { accent: "#7a2ec4", gradient: ["#7a3ae6", "#b0349c"], bg: "#f3eff8", glows: [[196, 150, 255, 0.38], [255, 150, 210, 0.32], [140, 150, 255, 0.3]] },
-    dark: { accent: "#d4aaff", gradient: ["#c7a3ff", "#f0a6dc"], bg: "#100c15", glows: [[122, 93, 158, 0.32], [158, 93, 130, 0.24], [87, 93, 158, 0.2]] },
+    id: "ember",
+    name: "Ember",
+    light: { accent: "#a34408", gradient: ["#b9501a", "#5e2506"], bg: "#f6f0ea", sheet: ["#c98a5c", "#d9a37a", "#fffaf4"] },
+    dark: { accent: "#ffb98a", gradient: ["#fff0e0", "#f3a064"], bg: "#110b07", sheet: ["#090503", "#1e1009", "#f0b58c"] },
   },
   {
-    id: "dune",
-    name: "Dune",
-    light: { accent: "#8a5200", gradient: ["#e09a2c", "#c9772a"], bg: "#f6f2ec", glows: [[255, 200, 120, 0.38], [255, 160, 130, 0.32], [200, 210, 150, 0.3]], onAccent: "#1b1c1f" },
-    dark: { accent: "#f2c27c", gradient: ["#f5cd86", "#f2a77a"], bg: "#120f0b", glows: [[158, 124, 74, 0.32], [158, 99, 81, 0.24], [124, 130, 93, 0.2]] },
+    id: "cobalt",
+    name: "Cobalt",
+    light: { accent: "#2548c2", gradient: ["#3d60d6", "#142672"], bg: "#edf0f7", sheet: ["#7f93cc", "#98a8d8", "#f8faff"] },
+    dark: { accent: "#a9bfff", gradient: ["#eef3ff", "#8ea8f6"], bg: "#080a11", sheet: ["#04050a", "#0c1226", "#a9bcf2"] },
   },
   {
-    id: "graphite",
-    name: "Graphite",
-    light: { accent: "#3f4a5c", gradient: ["#4f5a6e", "#262d3a"], bg: "#eff0f2", glows: [[150, 165, 190, 0.38], [175, 175, 195, 0.32], [160, 185, 190, 0.3]] },
-    dark: { accent: "#c8d0dc", gradient: ["#dfe4ec", "#a7b2c4"], bg: "#0c0d0f", glows: [[93, 102, 118, 0.32], [108, 108, 121, 0.24], [99, 115, 118, 0.2]] },
+    id: "jade",
+    name: "Jade",
+    light: { accent: "#1d6947", gradient: ["#28795a", "#0c3b29"], bg: "#edf3ef", sheet: ["#7fb89c", "#9ccab0", "#f7fffa"] },
+    dark: { accent: "#9be0bd", gradient: ["#eafaf1", "#7fcfa8"], bg: "#070c09", sheet: ["#040806", "#0a1a12", "#a5dcc0"] },
   },
   {
     id: "clear",
     name: "Clear",
     solid: true,
-    light: { accent: "#3451d1", gradient: ["#3a54d6", "#6a46d4"], bg: "#f2f3f6", glows: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]] },
-    dark: { accent: "#a3b2ff", gradient: ["#8fa2ff", "#b79cff"], bg: "#111216", glows: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]] },
+    light: { accent: "#3a4358", gradient: ["#6a7082", "#16181f"], bg: "#f2f3f6", sheet: ["#f2f3f6", "#f2f3f6", "#f2f3f6"] },
+    dark: { accent: "#d3d9e6", gradient: ["#ffffff", "#9aa1b3"], bg: "#111216", sheet: ["#111216", "#111216", "#111216"] },
   },
 ];
 
-export const DEFAULT_PALETTE: PaletteId = "indigo";
+export const DEFAULT_PALETTE: PaletteId = "chrome";
 
 export const PALETTE_IDS = new Set<string>(PALETTES.map((p) => p.id));
+
+/** The themes before 1.6.0, and the metal nearest each. */
+const FORMER: Record<string, PaletteId> = { indigo: "chrome", graphite: "chrome", lagoon: "cobalt", fern: "jade", orchid: "holo", dune: "ember" };
+
+/** A stored theme id as one that exists now; `fallback` for anything unknown. */
+export function paletteId(value: unknown, fallback: PaletteId = DEFAULT_PALETTE): PaletteId {
+  if (typeof value !== "string") return fallback;
+  if (PALETTE_IDS.has(value)) return value as PaletteId;
+  return Object.hasOwn(FORMER, value) ? FORMER[value]! : fallback;
+}
 
 export function paletteById(id: string): Palette {
   return PALETTES.find((p) => p.id === id) ?? PALETTES[0]!;
