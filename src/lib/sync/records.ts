@@ -252,9 +252,18 @@ export function isDerived(item: Item, seriesById: ReadonlyMap<string, Series>): 
 
 // ── Hashing (to notice what changed) ──────────────────────────
 
+// Chrome can reorder dictionary keys on both get() and onChanged. Compare
+// JSON values, including nested rules and extras, independent of key order.
+export function stableJSON(content: unknown): string {
+  return JSON.stringify(content, (_, value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]]));
+  });
+}
+
 /** A short, stable fingerprint of some content. Two 32-bit FNV-1a passes. */
 export function hash(content: unknown): string {
-  const s = JSON.stringify(content);
+  const s = stableJSON(content);
   let a = 0x811c9dc5;
   let b = 0x01000193 ^ s.length;
   for (let i = 0; i < s.length; i++) {

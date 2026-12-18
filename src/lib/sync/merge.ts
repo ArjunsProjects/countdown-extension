@@ -16,6 +16,7 @@ import {
   hash,
   isDerived,
   parseOccurrenceId,
+  stableJSON,
   type Content,
 } from "./records";
 
@@ -80,6 +81,8 @@ export interface Reg {
 
 export interface Meta {
   v: typeof FORMAT_VERSION;
+  /** Local fingerprints ignore object key order as of 1.6.1. */
+  stableHashes?: boolean;
   /** Hybrid logical clock: never behind any timestamp seen, so a fast or slow clock can't always win. */
   clock: number;
   /** Has this computer merged with the account at least once? */
@@ -89,7 +92,7 @@ export interface Meta {
   derived: string[];
 }
 
-export const newMeta = (): Meta => ({ v: FORMAT_VERSION, clock: 0, joined: false, regs: {}, derived: [] });
+export const newMeta = (): Meta => ({ v: FORMAT_VERSION, stableHashes: true, clock: 0, joined: false, regs: {}, derived: [] });
 
 const clone = <T,>(v: T): T => structuredClone(v);
 
@@ -269,6 +272,7 @@ export interface Merge {
  */
 export function merge(meta: Meta, state: LocalState, remote: ReadonlyMap<string, Rec | undefined>, now: number): Merge {
   const m = clone(meta);
+  m.stableHashes = true;
   const republish = new Set<string>();
   const adopted = new Set<string>();
   const itemsById = new Map(state.items.map((i) => [i.id, i]));
@@ -292,7 +296,7 @@ export function merge(meta: Meta, state: LocalState, remote: ReadonlyMap<string,
 
     if (rec === undefined || typeof rec !== "object" || rec === null) {
       // Missing from the account. Upload ours again, unless it's ours to let go.
-      if (r && !r.d && !(kind === "i" && retiredItem(id))) republish.add(key);
+      if (r && !(kind === "i" && retiredItem(id))) republish.add(key);
       continue;
     }
     observe(m, rec.t);
@@ -308,6 +312,9 @@ export function merge(meta: Meta, state: LocalState, remote: ReadonlyMap<string,
 
     if (hasContent) {
       const h = rec.v === DERIVED ? DERIVED : hash(rec.v);
+      // On upgrade, use the stored version as the baseline for that same
+      // timestamp. A local edit still waiting to upload will differ from it.
+      if (!meta.stableHashes && r && r.t === rec.t) r.h = h;
       if (!r || wins(rec.t!, h, r.t, r.h ?? "")) {
         r = m.regs[key] ??= { t: 0 };
         r.t = rec.t!;
@@ -477,7 +484,7 @@ export function expiredTombstones(meta: Meta, state: LocalState, now: number): s
 
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 const itemDupKey = (i: Item) => `${norm(i.title)}|${Date.parse(i.dateTime)}|${i.type}|${i.allDay ? 1 : 0}`;
-const seriesDupKey = (s: Series) => `${norm(s.template.title)}|${Date.parse(s.start)}|${s.template.type}|${JSON.stringify(s.rule)}|${JSON.stringify(s.end)}`;
+const seriesDupKey = (s: Series) => `${norm(s.template.title)}|${Date.parse(s.start)}|${s.template.type}|${stableJSON(s.rule)}|${stableJSON(s.end)}`;
 
 /**
  * Groups things that came from another computer (`adopted` keys) with

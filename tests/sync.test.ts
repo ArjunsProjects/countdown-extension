@@ -1,10 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { toLocalISO } from "../src/lib/dates";
 import { presetRule, topUp, type Series } from "../src/lib/recurrence";
 import { DEFAULT_PREFS } from "../src/lib/storage";
 import { SyncEngine, type SyncArea, type SyncStatus } from "../src/lib/sync/engine";
 import { FORMAT_VERSION, itemKey, seriesKey, type LocalState, type Meta } from "../src/lib/sync/merge";
-import { decodeItem, encodeItem, isDerived } from "../src/lib/sync/records";
+import { decodeItem, encodeItem, hash, isDerived } from "../src/lib/sync/records";
 import type { Category } from "../src/lib/categories";
 import type { Item } from "../src/lib/types";
 
@@ -114,6 +114,7 @@ class Computer {
   backup: LocalState | null = null;
   skip = new Set<string>();
   status: SyncStatus | null = null;
+  retries: (() => void)[] = [];
   engine: SyncEngine;
   constructor(cloud: Cloud, initial: Partial<LocalState> = {}, public skew = 0) {
     this.area = new FakeArea(cloud);
@@ -128,7 +129,7 @@ class Computer {
       setSkip: (ids) => void (this.skip = ids),
       status: (s) => void (this.status = s),
       now: () => clock.t + this.skew,
-      later: () => {},
+      later: (run) => this.retries.push(run),
     });
   }
   /** A change made here (the store would then tell the engine). */
@@ -171,6 +172,13 @@ const category = (name: string, color: Category["color"]): Category => ({ id: `$
 // ── Records ────────────────────────────────────────────────────
 
 describe("sync records", () => {
+  it("ignores Chrome's dictionary key order at every depth, but preserves array order", () => {
+    const a = { n: "Lab", r: { interval: 1, freq: "WEEKLY" }, x: [{ z: 1, a: 2 }, 3] };
+    const b = { x: [{ a: 2, z: 1 }, 3], r: { freq: "WEEKLY", interval: 1 }, n: "Lab" };
+    expect(hash(a)).toBe(hash(b));
+    expect(hash(a)).not.toBe(hash({ ...b, x: [...b.x].reverse() }));
+  });
+
   it("round-trip an item, and keep fields a newer version added", () => {
     const original = item("Lecture", 3, {
       type: "starts",
@@ -440,6 +448,129 @@ describe("repeating series across computers", () => {
 });
 
 describe("limits and safety", () => {
+  it("receives changes that arrive between the initial read and backup", async () => {
+    const a = new Computer(new Cloud());
+    const lab = item("Lab", 4);
+    const get = a.area.get.bind(a.area);
+    vi.spyOn(a.area, "get").mockImplementationOnce(async () => {
+      const initial = await get();
+      await a.area.set({ [itemKey(lab.id)]: { t: clock.t, v: encodeItem(lab) } });
+      return initial;
+    });
+    await a.engine.start();
+    await settle(a);
+    expect(a.titles()).toEqual(["Lab"]);
+  });
+
+  it("stays off if disabled during the startup read", async () => {
+    const a = new Computer(new Cloud(), { items: [item("Quiz", 3)] });
+    vi.spyOn(a.area, "get").mockImplementationOnce(async () => {
+      a.engine.stop();
+      return {};
+    });
+    await a.engine.start();
+    expect(a.status?.state).toBe("off");
+    expect(a.area.data.size).toBe(0);
+  });
+
+  it("upgrades old fingerprints without rewriting unchanged keys or losing a pending edit", async () => {
+    const { a, b } = await pair();
+    const quiz = item("Quiz", 4);
+    const lab = item("Lab", 5);
+    await a.edit((s) => ({ ...s, items: [quiz, lab] }));
+    await settle(a, b);
+    delete a.meta!.stableHashes;
+    for (const r of Object.values(a.meta!.regs)) r.h = "old";
+    a.state.items = [{ ...quiz, title: "New quiz" }, lab];
+    const write = vi.spyOn(a.area, "set");
+    await a.engine.start();
+    await settle(a, b);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(Object.keys(write.mock.calls[0]![0])).toEqual([itemKey(quiz.id)]);
+    expect(b.titles()).toEqual(["Lab", "New quiz"]);
+    expect(a.meta!.stableHashes).toBe(true);
+  });
+
+  it("recovers rejected writes, later edits and incoming changes in a single retry", async () => {
+    const { a, b } = await pair();
+    const quiz = item("Quiz", 4);
+    const write = vi.spyOn(a.area, "set").mockRejectedValueOnce(new Error("MAX_WRITE_OPERATIONS_PER_MINUTE"));
+    await a.edit((s) => ({ ...s, items: [quiz] }));
+    expect(a.status?.state).toBe("error");
+    await a.edit((s) => ({ ...s, items: [...s.items, item("Essay", 2)] }));
+    await b.edit((s) => ({ ...s, items: [item("Lab", 5)] }));
+    await settle(a, b);
+    expect(a.status?.state).toBe("error");
+    expect(a.retries).toHaveLength(1);
+    expect(write).toHaveBeenCalledTimes(1);
+    a.retries.shift()!();
+    await settle(a, b);
+    expect(a.titles()).toEqual(["Essay", "Lab", "Quiz"]);
+    expect(b.titles()).toEqual(a.titles());
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(a.status?.state).toBe("ok");
+  });
+
+  it("retries only a rejected chunk, even after receiving the first chunk's echo", async () => {
+    const a = new Computer(new Cloud(), { items: Array.from({ length: 55 }, (_, i) => item(`Task ${i}`, 3)) });
+    const set = a.area.set.bind(a.area);
+    const write = vi.spyOn(a.area, "set").mockImplementationOnce(set).mockRejectedValueOnce(new Error("MAX_WRITE_OPERATIONS_PER_MINUTE"));
+    await a.engine.start();
+    await settle(a);
+    expect(a.area.data.size).toBe(50);
+    expect(a.status?.state).toBe("error");
+    a.retries.shift()!();
+    await settle(a);
+    expect(a.area.data.size).toBe(57);
+    expect(write.mock.calls.map(([batch]) => Object.keys(batch).length)).toEqual([50, 7, 7]);
+    expect(a.status?.state).toBe("ok");
+  });
+
+  it("recovers a pending deletion on reopen even when Chrome dropped the key", async () => {
+    const { cloud, a, b } = await pair();
+    const quiz = item("Quiz", 2);
+    await a.edit((s) => ({ ...s, items: [quiz] }));
+    await settle(a, b);
+    vi.spyOn(a.area, "set").mockRejectedValueOnce(new Error("MAX_WRITE_OPERATIONS_PER_MINUTE"));
+    await a.edit((s) => ({ ...s, items: [] }));
+    a.engine.stop();
+    a.area.syncing = false;
+    cloud.data.delete(itemKey(quiz.id));
+    const reopened = new Computer(cloud, a.state);
+    reopened.meta = copy(a.meta);
+    reopened.area.startSyncing();
+    await reopened.engine.start();
+    await settle(reopened, b);
+    expect(b.titles()).toEqual([]);
+    expect(cloud.data.get(itemKey(quiz.id))).toMatchObject({ d: 1 });
+  });
+
+  it("keeps the full warning until the rejected keys actually fit", async () => {
+    const { a, b } = await pair();
+    const write = vi.spyOn(a.area, "set").mockRejectedValueOnce(new Error("QUOTA_BYTES")).mockRejectedValueOnce(new Error("MAX_ITEMS"));
+    await a.edit((s) => ({ ...s, items: [item("Quiz", 4)] }));
+    await a.engine.localChanged();
+    expect(a.status?.state).toBe("full");
+    expect(write).toHaveBeenCalledTimes(2);
+    await a.engine.localChanged();
+    await settle(a, b);
+    expect(a.status?.state).toBe("ok");
+    expect(b.titles()).toEqual(["Quiz"]);
+  });
+
+  it("isolates a record over the byte limit and sends it after shortening", async () => {
+    const { a, b } = await pair();
+    const large = item("Notes", 1, { notes: "文".repeat(3000) });
+    await a.edit((s) => ({ ...s, items: [large, item("Quiz", 4)] }));
+    await settle(a, b);
+    expect(a.status?.state).toBe("full");
+    expect(b.titles()).toEqual(["Quiz"]);
+    await a.edit((s) => ({ ...s, items: s.items.map((i) => i.id === large.id ? { ...i, notes: "Short" } : i) }));
+    await settle(a, b);
+    expect(b.titles()).toEqual(["Notes", "Quiz"]);
+    expect(a.status?.state).toBe("ok");
+  });
+
   it("holds completed items over a year old on the computer they're on", async () => {
     const { cloud, a } = await pair();
     const old = item("Old essay", -500, { completedAt: local(-499) });

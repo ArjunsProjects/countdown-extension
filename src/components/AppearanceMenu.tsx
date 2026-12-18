@@ -22,13 +22,14 @@ function syncHint(): string {
     case "update":
       return "Another computer has a newer Countdown. Update it here to keep syncing.";
     case "full":
-      return "Chrome's sync space is full, so older completed items stay on this computer.";
+      return "Some changes are only on this computer. Chrome's sync storage is full or an item is too large.";
     case "error":
-      return "Couldn't sync just now. It'll try again.";
+      return "Couldn't sync with Chrome. Countdown will retry in a minute.";
+    case "off":
     case "syncing":
-      return "Syncing…";
-    default:
-      return `Through Chrome sync, to computers signed in to the same Chrome profile.${at ? ` Up to date as of ${clockTime.format(at)}.` : ""}`;
+      return "Checking Chrome sync…";
+    case "ok":
+      return `Saved to Chrome on this computer at ${clockTime.format(at)}. Use the same Chrome account with sync on across computers.`;
   }
 }
 

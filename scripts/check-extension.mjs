@@ -1,6 +1,6 @@
 // End-to-end check of the built extension before an upload: loads dist/ into
 // headless Chrome (over a DevTools pipe, since Chrome ignores --load-extension)
-// and drives the service worker, the offscreen page and the toolbar icon.
+// and drives the service worker, the offscreen page, the toolbar icon and sync.
 // Run with `npm run check:extension` after a build. Exits non-zero on failure.
 import { spawn } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -131,8 +131,49 @@ try {
   }
   check("reminder shows as a notification", notes.includes("reminder:r"), notes.join(" ") || "none");
 
+  // Real storage can return object fields in a different order than we wrote
+  // them. A page should publish once, then go quiet even after its own echo.
+  await run(swS, `globalThis.syncEvents = 0;
+    chrome.storage.onChanged.addListener((_, area) => { if (area === "sync") globalThis.syncEvents++; });`);
+  const panel = await send("Target.createTarget", { url: `chrome-extension://${extId}/sidepanel/index.html` });
+  const panelS = await attach(panel);
+  await send("Runtime.enable", {}, panelS);
+  await sleep(2000);
+  const syncState = () => run(swS, `const sync = await chrome.storage.sync.get(null);
+    const local = await chrome.storage.local.get(["items", "syncStatus"]);
+    return { events: globalThis.syncEvents, status: local.syncStatus?.state, title: sync["i:a"]?.v?.n,
+      localTitle: local.items.find(i => i.id === "a")?.title };`);
+  const initial = await syncState();
+  check("initial sync settles after one write", initial.events === 1 && initial.title === "Assignment 3" && initial.status === "ok", JSON.stringify(initial));
+  await run(swS, `const {items} = await chrome.storage.local.get("items");
+    items.find(i => i.id === "a").title = "Edited here";
+    await chrome.storage.local.set({items});`);
+  await sleep(1800);
+  const edited = await syncState();
+  check("local edit reaches sync storage once", edited.events === 2 && edited.title === "Edited here", JSON.stringify(edited));
+  await run(swS, `const record = (await chrome.storage.sync.get("i:a"))["i:a"];
+    record.v.n = "Edited elsewhere";
+    record.t = Date.now() + 5000;
+    await chrome.storage.sync.set({"i:a": record});`);
+  await sleep(1600);
+  const received = await syncState();
+  check("incoming edit updates the list without echo", received.events === 3 && received.localTitle === "Edited elsewhere" && received.status === "ok", JSON.stringify(received));
+  await send("Target.closeTarget", { targetId: panel.targetId });
+
+  // Simulate upgrading with an edit saved locally after Chrome's quota ran out.
+  await run(swS, `const {items, syncMeta} = await chrome.storage.local.get(["items", "syncMeta"]);
+    delete syncMeta.stableHashes;
+    for (const reg of Object.values(syncMeta.regs)) reg.h = "old";
+    items.find(i => i.id === "a").title = "Pending edit";
+    await chrome.storage.local.set({items, syncMeta});`);
+  const reopened = await send("Target.createTarget", { url: `chrome-extension://${extId}/sidepanel/index.html` });
+  await sleep(2000);
+  const recovered = await syncState();
+  check("upgrade sends pending edit and settles", recovered.events === 4 && recovered.title === "Pending edit" && recovered.status === "ok", JSON.stringify(recovered));
+  await send("Target.closeTarget", { targetId: reopened.targetId });
+
   const errors = events.filter((e) => e.method === "Runtime.exceptionThrown" || (e.method === "Runtime.consoleAPICalled" && e.params.type === "error"));
-  check("no errors in the workers", errors.length === 0, errors.map((e) => JSON.stringify(e.params).slice(0, 160)).join(" | "));
+  check("no errors in the workers or panel", errors.length === 0, errors.map((e) => JSON.stringify(e.params).slice(0, 160)).join(" | "));
 } catch (error) {
   results.push({ ok: false, line: `ERROR  ${error.message}` });
 } finally {
